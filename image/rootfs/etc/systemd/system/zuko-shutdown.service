@@ -1,0 +1,6 @@
+[Unit]
+Description=Switch the ZuKo device off
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl poweroff

@@ -1,0 +1,17 @@
+[Unit]
+Description=ZuKo UPS readings
+
+[Service]
+ExecStart=/opt/zuko/env/bin/python /opt/zuko/app/core/ups.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run/zuko
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

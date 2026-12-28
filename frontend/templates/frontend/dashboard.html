@@ -36,9 +36,9 @@
         window.usersTable = $('#usersTable').DataTable({
             "ajax": "{% url 'all_users' %}",  // API für alle Nutzer
             "columns": [
-                { "data": "rank" },
-                { "data": "last_name" },
-                { "data": "first_name" },
+                { "data": "rank", "render": $.fn.dataTable.render.text() },
+                { "data": "last_name", "render": $.fn.dataTable.render.text() },
+                { "data": "first_name", "render": $.fn.dataTable.render.text() },
                 { "data": "check_time" },  // Zeigt Check-in oder Check-out Zeit
                 { 
                     "data": "status",

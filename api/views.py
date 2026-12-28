@@ -2,20 +2,20 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.timezone import now
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from django.db import transaction
+from django.db.models import Q
 from core.models import AdA, NFCChip
 from django.utils.timezone import localtime
-from django.core.files.storage import default_storage
 
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 
 import json
+import time
 import openpyxl
 
-try:
-    import smbus
-except ImportError:
-    smbus = None
+from .update import RUN
 
 try:
     import psutil
@@ -23,6 +23,7 @@ except ImportError:
     psutil = None
 
 @csrf_exempt
+@require_POST
 def checkin_checkout(request):
     if request.method == "POST":
         data = json.loads(request.body)
@@ -102,6 +103,7 @@ def all_users(request):
     return JsonResponse({"data": formatted_users}, safe=False)
 
 @csrf_exempt
+@require_POST
 def manual_checkout(request, ada_id):
     ada = get_object_or_404(AdA, id=ada_id)
 
@@ -130,40 +132,27 @@ def add_ada(request):
 
 
 @csrf_exempt
-def add_nfc_chip(request):
-    if request.method == "POST":
-        try:
-            data = json.loads(request.body)
-            ada_id = data.get("ada_id")
-            nfc_id = data.get("nfc_id")
-
-            # Prüfen, ob NFC bereits existiert
-            if NFCChip.objects.filter(nfc_id=nfc_id).exists():
-                return JsonResponse({"error": "NFC-Chip ist bereits registriert."}, status=400)
-
-            ada = AdA.objects.get(id=ada_id)
-            nfc_chip = NFCChip.objects.create(nfc_id=nfc_id, ada=ada)
-
-            return JsonResponse({"message": "NFC-Chip erfolgreich hinzugefügt!", "id": nfc_chip.id}, status=201)
-        except AdA.DoesNotExist:
-            return JsonResponse({"error": "AdA nicht gefunden."}, status=404)
-        except Exception as e:
-            return JsonResponse({"error": str(e)}, status=400)
-
-@csrf_exempt
+@require_POST
 def register_nfc_card(request):
-    if request.method == "POST":
-        data = json.loads(request.body)
-        nfc_id = data.get("nfc_id")
-        ada_id = data.get("ada_id")
+    data = json.loads(request.body)
+    nfc_id = data.get("nfc_id")
+    if not nfc_id:
+        return JsonResponse({"error": "NFC-ID fehlt."}, status=400)
 
-        try:
-            ada = AdA.objects.get(id=ada_id)
-            nfc_chip = NFCChip.objects.create(nfc_id=nfc_id, ada=ada)
+    try:
+        ada = AdA.objects.get(id=data.get("ada_id"))
+    except AdA.DoesNotExist:
+        return JsonResponse({"error": "AdA nicht gefunden."}, status=400)
 
-            return JsonResponse({"message": f"NFC-Karte {nfc_id} wurde {ada.rank} {ada.last_name} zugewiesen."}, status=201)
-        except AdA.DoesNotExist:
-            return JsonResponse({"error": "AdA nicht gefunden."}, status=400)
+    if NFCChip.objects.filter(nfc_id=nfc_id, ada__isnull=False).exclude(ada=ada).exists():
+        return JsonResponse({"error": "NFC-Karte ist bereits einem anderen AdA zugewiesen."}, status=400)
+
+    # Eine bisherige (z.B. verlorene) Karte dieses AdA wird ersetzt
+    with transaction.atomic():
+        NFCChip.objects.filter(ada=ada).exclude(nfc_id=nfc_id).delete()
+        NFCChip.objects.update_or_create(nfc_id=nfc_id, defaults={"ada": ada})
+
+    return JsonResponse({"message": f"NFC-Karte {nfc_id} wurde {ada.rank} {ada.last_name} zugewiesen."}, status=201)
 
 @csrf_exempt
 def delete_ada(request, ada_id):
@@ -178,61 +167,23 @@ def delete_ada(request, ada_id):
             return JsonResponse({"error": str(e)}, status=400)
 
 def get_ada_list(request):
-    """API liefert eine Liste aller AdAs ohne NFC-Karte"""
-    adas_without_nfc = AdA.objects.filter(nfc_chip__isnull=True).values("id", "rank", "last_name", "first_name")
-    return JsonResponse({"adas": list(adas_without_nfc)}, safe=False)
+    """API liefert alle AdAs; has_card zeigt, ob eine bisherige Karte ersetzt würde"""
+    adas = AdA.objects.order_by("last_name", "first_name").values(
+        "id", "rank", "last_name", "first_name", has_card=Q(nfc_chip__isnull=False)
+    )
+    return JsonResponse({"adas": list(adas)})
 
 def battery_status(request):
+    """Werte der USV; gelesen werden sie von core/ups.py, das als eigener Dienst läuft"""
     try:
-        bus = smbus.SMBus(1)
-        ADDR = 0x2d
-
-        # Ladezustand auslesen
-        data = bus.read_i2c_block_data(ADDR, 0x02, 1)
-        state_byte = data[0]
-        if state_byte & 0x40:
-            charging_state = "fast_charging"
-        elif state_byte & 0x80:
-            charging_state = "charging"
-        elif state_byte & 0x20:
-            charging_state = "discharging"
-        else:
-            charging_state = "idle"
-
-        # VBUS: Spannung, Strom, Leistung
-        data = bus.read_i2c_block_data(ADDR, 0x10, 6)
-        voltage_mV = data[0] | (data[1] << 8)
-        current_mA = data[2] | (data[3] << 8)
-        power_mW = data[4] | (data[5] << 8)
-
-        # Batterie: Spannung, Strom, % usw.
-        data = bus.read_i2c_block_data(ADDR, 0x20, 6)
-        battery_voltage = data[0] | (data[1] << 8)
-        battery_current = data[2] | (data[3] << 8)
-        if battery_current > 0x7FFF:
-            battery_current -= 0x10000
-        battery_percent = data[4] | (data[5] << 8)
-        
-        # CPU Temperature        
-        f = open("/sys/class/thermal/thermal_zone0/temp", "r")
-        cpu_temp = round(int(f.readline ())/1000.0,0)
-        
-        # CPU Percentage
-        cpu_percent = psutil.cpu_percent()
-        
-
-        return JsonResponse({
-            "charging_state": charging_state,
-            "voltage_mV": voltage_mV,
-            "current_mA": current_mA,
-            "power_mW": power_mW,
-            "battery_voltage": battery_voltage,
-            "battery_current": battery_current,
-            "battery_percent": battery_percent,
-            "cpu_temp_celsius": cpu_temp,
-            "cpu_percent": cpu_percent
-        })
-
+        path = RUN / "ups.json"
+        if time.time() - path.stat().st_mtime > 60:
+            raise OSError("USV-Werte sind veraltet")
+        data = json.loads(path.read_text())
+        with open("/sys/class/thermal/thermal_zone0/temp") as f:
+            data["cpu_temp_celsius"] = round(int(f.readline()) / 1000.0, 0)
+        data["cpu_percent"] = psutil.cpu_percent()
+        return JsonResponse(data)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
 
@@ -244,11 +195,8 @@ def import_excel(request):
             if not uploaded_file:
                 return JsonResponse({"error": "Keine Datei hochgeladen."}, status=400)
 
-            # Datei temporär speichern
-            file_path = default_storage.save(f"tmp/{uploaded_file.name}", uploaded_file)
-
-            # Excel-Datei laden
-            wb = openpyxl.load_workbook(default_storage.path(file_path))
+            # Direkt lesen: das System auf den Geräten ist schreibgeschützt
+            wb = openpyxl.load_workbook(uploaded_file)
             sheet = wb.active
 
             imported = 0
@@ -261,19 +209,14 @@ def import_excel(request):
                     last_name = name.split(",")[0] if "," in name else name
                     first_name = name.split(",")[1].strip() if "," in name else ""
                     # Überprüfen, ob AdA bereits existiert
-                    if AdA.objects.filter(rank=grad.strip(), last_name=last_name.strip()).exists():
+                    if AdA.objects.filter(rank=grad.strip(), last_name=last_name.strip(), first_name=first_name.strip()).exists():
                         continue
 
                     AdA.objects.create(rank=grad.strip(), last_name=last_name.strip(), first_name=first_name.strip())
                     imported += 1
-            # Temporäre Datei löschen
-            default_storage.delete(file_path)
             if imported == 0:
                 return JsonResponse({"message": "Keine neuen AdA importiert."}) 
             return JsonResponse({"message": f"{imported} AdA(s) erfolgreich importiert."})
 
         except Exception as e:
-            # Fehlerbehandlung
-            if 'file_path' in locals():
-                default_storage.delete(file_path)
             return JsonResponse({"error": str(e)}, status=500)

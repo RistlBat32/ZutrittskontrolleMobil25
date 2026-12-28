@@ -1,0 +1,12 @@
+[Unit]
+Description=ZuKo data deletion
+Requires=zuko-unlock.service
+After=zuko-unlock.service zuko-update.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/zuko/wipe_server.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

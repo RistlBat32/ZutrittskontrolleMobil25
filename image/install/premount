@@ -1,0 +1,4 @@
+#!/bin/sh
+[ "$1" = prereqs ] && exit 0
+PATH=/zuko/bin:$PATH sh /zuko/convert.sh
+exit 0

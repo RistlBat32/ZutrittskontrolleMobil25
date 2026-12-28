@@ -1,0 +1,27 @@
+[Unit]
+Description=ZuKo card reader
+Requires=zuko-unlock.service
+After=zuko-app.service
+
+[Service]
+# The GPIO library creates files in its working directory
+RuntimeDirectory=zuko-nfc
+WorkingDirectory=/run/zuko-nfc
+ExecStart=/opt/zuko/env/bin/python /opt/zuko/app/core/nfc_service.py
+Environment=ZUKO_DATA_DIR=/data/app PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+# Needs root for the light strip (direct memory access)
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictNamespaces=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+[Unit]
+Description=Shutdown button of the ZuKo application
+
+[Path]
+PathExists=/run/zuko/request/shutdown
+
+[Install]
+WantedBy=multi-user.target

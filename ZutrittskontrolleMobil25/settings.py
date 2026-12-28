@@ -13,6 +13,9 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -20,13 +23,32 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-#2*5=u7^vv@zv6zki9^x!26*q=a%+2#7k3&ww%txu^s1l@=w%g'
+# Database and secret key live here; on the device this is the encrypted partition.
+DATA_DIR = Path(os.environ.get('ZUKO_DATA_DIR', BASE_DIR))
+
+
+def _load_secret_key():
+    """Return this device's own key, creating it on first start."""
+    path = DATA_DIR / 'secret_key'
+    try:
+        with open(path, 'x', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+            f.write(get_random_secret_key())
+            f.flush()
+            os.fsync(f.fileno())
+    except FileExistsError:
+        pass
+    key = path.read_text().strip()
+    if not key:
+        raise ImproperlyConfigured(f'{path} is empty; delete it to create a new key')
+    return key
+
+
+SECRET_KEY = _load_secret_key()
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
 
 # Application definition
@@ -60,7 +82,6 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
 ]
 MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
@@ -88,27 +109,12 @@ WSGI_APPLICATION = 'ZutrittskontrolleMobil25.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
-if DEBUG:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': DATA_DIR / 'db.sqlite3',
     }
-else:
-    # Production database settings
-    # Ensure you have the MySQL server running and the database created
-    # You may need to install mysqlclient or another MySQL driver for Django
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'zutrittskontrolle',
-            'USER': 'django',
-            'PASSWORD': 'bebzub-6pufxo-mukriZ',
-            'HOST': 'localhost',
-            'PORT': '3306',
-        }
-    }
+}
 
 
 # Password validation
@@ -150,8 +156,6 @@ STATICFILES_DIRS = [
     os.path.join(BASE_DIR, "ZutrittskontrolleMobil25/static"),
 ]
 STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
-
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field

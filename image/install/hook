@@ -1,0 +1,8 @@
+#!/bin/sh
+# initramfs-tools hook on the old system: real tools instead of busybox's subset.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+for tool in stat sha256sum dd sfdisk e2fsck resize2fs grep cut basename cat cp mount umount sync sleep mkdir; do
+    copy_exec "$(command -v $tool)" /zuko/bin/$tool || exit 1
+done
+cp /usr/local/share/zuko-convert.sh "$DESTDIR/zuko/convert.sh"

@@ -1,0 +1,12 @@
+# The clock chip holds the secret for the PIN: root only
+ACTION=="add", SUBSYSTEM=="nvmem", KERNEL=="ds1307_nvram*", RUN+="/bin/chmod 0600 /sys%p/nvmem"
+
+# USB: only storage (08), hubs (09) and the onboard network chip (7800: Pi 3B+, ec00: Pi 3B). The second line of defence:
+# keyboards already have no driver, see initcall_blacklist and modprobe.d in stage2.sh.
+ACTION!="add", GOTO="zuko_end"
+SUBSYSTEM!="usb", GOTO="zuko_end"
+ENV{DEVTYPE}!="usb_interface", GOTO="zuko_end"
+ATTR{bInterfaceClass}=="08|09", GOTO="zuko_end"
+ATTRS{idVendor}=="0424", ATTRS{idProduct}=="7800|ec00", GOTO="zuko_end"
+ATTR{authorized}="0"
+LABEL="zuko_end"

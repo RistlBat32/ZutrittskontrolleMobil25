@@ -1,0 +1,16 @@
+[Unit]
+Description=ZuKo PIN screen
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/python3 /usr/local/lib/zuko/unlock_server.py
+ExecStart=/usr/bin/mount -o noatime,nodev,nosuid,noexec /dev/mapper/zuko-data /data
+ExecStart=/usr/bin/install -d -o zuko -g zuko -m 0700 /data/app
+ExecStop=/usr/bin/umount /data
+ExecStop=/usr/sbin/cryptsetup close zuko-data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Cut the UPS only on power-off; doing it on a reboot would kill the restart.
+[ "$1" = poweroff ] && i2cset -y 1 0x2d 0x01 0x55
+exit 0

@@ -1,13 +1,16 @@
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
-import subprocess
+from django.views.decorators.http import require_POST
+
+from api.update import RUN
+
 
 @csrf_exempt
+@require_POST
 def shutdown_view(request):
-    if request.META.get("REMOTE_ADDR") != "127.0.0.1":
-        return HttpResponse("Access denied", status=403)
-    if request.method == "POST":
-        # This will shut down the system
-        subprocess.call(['sudo', 'shutdown', '-h', 'now'])
-        return HttpResponse("System is shutting down...")
-    return HttpResponse("Method not allowed", status=405)
+    # zuko-shutdown.path switches the device off; the application itself has no such right
+    try:
+        (RUN / "request/shutdown").touch()
+    except OSError:
+        return HttpResponse("Herunterfahren ist nicht möglich.", status=503)
+    return HttpResponse("System is shutting down...")

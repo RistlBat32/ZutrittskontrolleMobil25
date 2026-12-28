@@ -6,6 +6,7 @@
 .DS_Store
 *.xlsx
 db.sqlite3
+secret_key
 
 
 

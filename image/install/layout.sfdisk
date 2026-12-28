@@ -1,0 +1,9 @@
+label: dos
+unit: sectors
+4MiB,64MiB,c
+68MiB,256MiB,c
+324MiB,253MiB,c
+578MiB,+,f
+580MiB,4096MiB,83
+4678MiB,4094MiB,83
+8774MiB,+,83

@@ -1,0 +1,12 @@
+[Unit]
+Description=ZuKo USB updates
+Requires=zuko-unlock.service
+After=zuko-unlock.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/zuko/update.py watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"> 
+<html lang="de" data-bs-theme="{% if preferences.dark %}dark{% else %}light{% endif %}"> 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
-<body class="bg-light">
+<body class="bg-body-tertiary">
 
     <!-- Navbar -->
     <nav class="navbar fixed-top navbar-expand bg-dark" data-bs-theme="dark">
@@ -29,8 +29,10 @@
             <span id="batteryStatus" class="text-white me-3 d-flex align-items-center">
                 <i id="batteryIcon" class="bi h3 mb-0 bi-battery-full"></i>
                 <span id="batteryPercent">--%</span>
-                <i id="cpuTempIcon" class="bi h3 mb-0 bi-thermometer-high"></i>
-                <span id="cpuTemp">--%</span>
+                <span class="d-none">  {# Temperatur ausgeblendet #}
+                    <i id="cpuTempIcon" class="bi h3 mb-0 bi-thermometer-high"></i>
+                    <span id="cpuTemp">--%</span>
+                </span>
                 <!--<i id="cpuIcon" class="bi h3 mb-0 bi-cpu"></i>-->
                 <!--<span id="cpuPercent">--%</span>-->
             </span>
@@ -48,8 +50,8 @@
                     <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#importExcelModal">Aus Datei importieren</a></li>
                 </ul>
             </div>
-            <button class="btn btn-danger ms-2" data-bs-toggle="modal" data-bs-target="#shutdownModal">
-                <i class="bi bi-power"></i>
+            <button class="btn btn-secondary ms-2" data-bs-toggle="modal" data-bs-target="#settingsModal" aria-label="Einstellungen">
+                <i class="bi bi-gear-fill"></i>
             </button>
         </div>
     </nav>
@@ -236,6 +238,33 @@
         </div>
     </div>
 
+    <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="settingsTitle">Einstellungen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schliessen"></button>
+                </div>
+                <div class="modal-body fs-4">
+                    <div class="form-check form-switch form-check-reverse d-flex justify-content-between mb-3">
+                        <label class="form-check-label flex-grow-1 text-start" for="prefDark">Dunkles Design</label>
+                        <input class="form-check-input" type="checkbox" role="switch" id="prefDark" data-pref="dark" autocomplete="off" {% if preferences.dark %}checked{% endif %}>
+                    </div>
+                    <div class="form-check form-switch form-check-reverse d-flex justify-content-between">
+                        <label class="form-check-label flex-grow-1 text-start" for="prefBuzzer">Signalton</label>
+                        <input class="form-check-input" type="checkbox" role="switch" id="prefBuzzer" data-pref="buzzer" autocomplete="off" {% if preferences.buzzer %}checked{% endif %}>
+                    </div>
+                    <div class="mt-3 fs-6 text-body-secondary">{% if device.number %}Seriennummer {{ device.number }} &middot; {% endif %}{{ device.name }} &middot; Version {{ device.version }}</div>
+                    <div id="settingsMessage" class="mt-2 fs-6 text-danger" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger me-auto" data-bs-toggle="modal" data-bs-target="#wipeModal">Alle Daten löschen...</button>
+                    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#shutdownModal"><i class="bi bi-power"></i> Herunterfahren</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="shutdownModal" tabindex="-1" aria-labelledby="shutdownModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-danger">
@@ -249,6 +278,42 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Nein</button>
                     <button type="button" class="btn btn-danger" id="shutdownConfirmBtn">Ja, herunterfahren</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="wipeModal" tabindex="-1" aria-labelledby="wipeTitle" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content border-danger">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title" id="wipeTitle">Alle Daten löschen</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Schliessen"></button>
+                </div>
+                <form id="wipeForm">
+                    <div class="modal-body">
+                        <p>Alle Personen, Karten und Zeiten werden endgültig gelöscht. Danach wird ein neuer PIN festgelegt.</p>
+                        <label for="wipePin" class="form-label">PIN zur Bestätigung</label>
+                        <input type="password" class="form-control" id="wipePin" autocomplete="off" maxlength="8" required>
+                        <div id="wipeMessage" class="mt-2 fw-bold" role="alert"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                        <button type="submit" class="btn btn-danger" id="wipeConfirm">Endgültig löschen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="updateModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="updateTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="updateTitle">System-Update</h5></div>
+                <div class="modal-body" id="updateText" aria-live="polite"></div>
+                <div class="modal-footer" id="updateButtons">
+                    <button type="button" class="btn btn-secondary" id="updateLater">Schliessen</button>
+                    <button type="button" class="btn btn-success" id="updateInstall">Installieren</button>
                 </div>
             </div>
         </div>
@@ -358,7 +423,21 @@
     <script>
            document.addEventListener("DOMContentLoaded", function() {
             let wsProtocol = window.location.protocol === "https:" ? "wss" : "ws";
+            connect();
+
+            function connect() {
             let socket = new WebSocket(wsProtocol + "://" + window.location.host + "/ws/checkin_checkout/");
+
+            // Verpasste Buchungen nach einem Unterbruch nachladen
+            socket.onopen = function() {
+                if (window.usersTable) {
+                    window.usersTable.ajax.reload(null, false);
+                }
+            };
+
+            socket.onclose = function() {
+                setTimeout(connect, 2000);
+            };
 
             socket.onmessage = function(event) {
                 let data = JSON.parse(event.data);
@@ -383,6 +462,7 @@
             socket.onerror = function(event) {
                 console.error("WebSocket-Fehler:", event);
             };
+            }
         });
 
         function showStatusMessage(type, message, nfc_id = null) {
@@ -394,7 +474,8 @@
             if (nfc_id) {
                 statusBox
                     .addClass("alert-warning") // Gelbe Farbe für Registrierung
-                    .html(`${message} <br><small><a href="#" class="btn btn-primary" id="registerNfcLink">Jetzt registrieren</a></small>`)
+                    .text(message)
+                    .append('<br><small><a href="#" class="btn btn-primary" id="registerNfcLink">Jetzt registrieren</a></small>')
                     .fadeIn();
 
                 time = 10000;
@@ -436,7 +517,8 @@
 
                     response.adas.forEach(function(ada) {
                         let optionText = `${ada.rank} ${ada.last_name}, ${ada.first_name}`;
-                        adaSelect.append(`<option value="${ada.id}">${optionText}</option>`);
+                        if (ada.has_card) optionText += " (bisherige Karte wird ersetzt)";
+                        adaSelect.append($("<option>").val(ada.id).text(optionText));
                     });
                 },
                 error: function() {
@@ -487,10 +569,13 @@
     </script>
     <script>
         $(function(){
+            // Enter übernimmt den Text und schliesst nur die Tastatur
+            $.keyboard.keyaction.enter = function (keyboard) { keyboard.close(true); };
             $("input[type='text'], input[type='search'], input[type='password'], textarea").keyboard({
                 layout: 'ms-Swiss German',
                 usePreview: true,
                 autoAccept: true,
+                stickyShift: false,  // Umschalten gilt nur für einen Buchstaben
                 theme: 'jq-ui-bootstrap',
                 language: "de",
                 
@@ -576,7 +661,7 @@
             })
             .then(response => response.json())
             .then(data => {
-                alert(data.message || "Import abgeschlossen.");
+                alert(data.error ? "Import fehlgeschlagen: " + data.error : data.message);
                 $('#importExcelModal').modal('hide');
                 $('#usersTable').DataTable().ajax.reload();
             })
@@ -591,7 +676,7 @@
     <script>
         function updateBatteryStatus() {
             fetch("/api/battery/")
-                .then(res => res.json())
+                .then(res => res.ok ? res.json() : Promise.reject(res.status))
                 .then(data => {
                     const percent = data.battery_percent;
                     const voltage = (data.battery_voltage / 1000).toFixed(2);
@@ -649,6 +734,63 @@
         
         setInterval(updateBatteryStatus, 15000);
         updateBatteryStatus();
+    </script>
+
+    <script>
+        $(function () {
+            $("[data-pref]").change(function () {
+                const box = this;
+                $("#settingsMessage").text("");
+                fetch("/api/preferences/", {method: "POST", body: JSON.stringify({[box.dataset.pref]: box.checked})})
+                    .then(r => r.ok ? r.json() : Promise.reject())
+                    .then(p => { document.documentElement.dataset.bsTheme = p.dark ? "dark" : "light"; })
+                    .catch(() => { box.checked = !box.checked; $("#settingsMessage").text("Speichern nicht möglich."); });
+            });
+        });
+    </script>
+
+    <script>
+        $(function () {
+            $("#wipeModal").on("hidden.bs.modal", function (event) {
+                if (event.target !== this) return;  // auch die Bildschirmtastatur meldet "hidden"
+                $("#wipePin").val(""); $("#wipeMessage").text("");
+            });
+            $("#wipeForm").submit(function (event) {
+                event.preventDefault();
+                $("#wipeConfirm").prop("disabled", true);
+                $("#wipeMessage").text("Bitte warten...");
+                fetch("/api/wipe/", {method: "POST", body: JSON.stringify({pin: $("#wipePin").val()})})
+                    .then(r => r.json())
+                    .then(d => { $("#wipeMessage").text(d.error || d.message); $("#wipePin").val(""); $("#wipeConfirm").prop("disabled", !d.error); })
+                    .catch(() => { $("#wipeMessage").text("Keine Verbindung."); $("#wipeConfirm").prop("disabled", false); });
+            });
+        });
+    </script>
+
+    <script>
+        $(function () {
+            let dismissed = "";
+            const text = {
+                available: s => `Version ${s.version} installieren? Aktuell: ${s.current}. Personen und Karten bleiben erhalten. Das Gerät startet danach neu.`,
+                installing: s => `Version ${s.version} wird installiert: ${s.percent}%. Gerät nicht ausschalten.`,
+                restarting: () => "Das Gerät startet neu.",
+                error: s => `Update nicht möglich: ${s.message}`,
+            };
+            function check() {
+                fetch("/api/update/").then(r => r.json()).then(s => {
+                    const key = s.state + (s.version || s.message || "");
+                    if (s.state === "idle") dismissed = "";
+                    if (!text[s.state] || key === dismissed) return $("#updateModal").modal("hide");
+                    $("#updateText").text(text[s.state](s));
+                    $("#updateInstall").toggle(s.state === "available");
+                    $("#updateLater").toggle(s.state === "available" || s.state === "error").data("key", key);
+                    $("#updateModal").modal("show");
+                }).catch(() => {});
+            }
+            $("#updateLater").click(function () { dismissed = $(this).data("key"); $("#updateModal").modal("hide"); });
+            $("#updateInstall").click(() => fetch("/api/update/confirm/", {method: "POST"}));
+            setInterval(check, 2000);
+        });
     </script>
 
     {% block extra_js %}{% endblock %}

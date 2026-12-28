@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep a new ZuKo version once it works
+Requires=zuko-unlock.service
+After=zuko-app.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/zuko/update.py commit
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=ZuKo device identity
+RequiresMountsFor=/boot/select
+Before=ssh.service NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/zuko/provision.sh
+
+[Install]
+WantedBy=multi-user.target

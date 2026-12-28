@@ -1,0 +1,9 @@
+{
+  "TranslateEnabled": false,
+  "URLBlocklist": ["*"],
+  "URLAllowlist": ["127.0.0.1:8000"],
+  "DeveloperToolsAvailability": 2,
+  "DownloadRestrictions": 3,
+  "PrintingEnabled": false,
+  "ExtensionInstallBlocklist": ["*"]
+}

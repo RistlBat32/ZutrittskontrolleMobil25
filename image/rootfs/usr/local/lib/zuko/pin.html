@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>ZuKo Mob 25</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;height:100vh;background:#212529;color:#fff;font:22px sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+ h1{font-size:26px;margin:0} #out{font:28px monospace;min-height:40px;max-width:760px;word-break:break-all} #msg{color:#ffc107;min-height:28px}
+ #keys{display:grid;gap:8px} button{font-size:24px;min-height:54px;min-width:56px;border:0;border-radius:8px;background:#495057;color:#fff} button:active{background:#6c757d} .ok{background:#198754}
+ button:disabled{opacity:.4}
+</style></head><body>
+<h1 id="title">Bitte warten...</h1><div id="out" aria-live="polite"></div><div id="msg" role="alert"></div><div id="keys"></div>
+<script>
+const $ = id => document.getElementById(id);
+let value = "", submit = null, busy = false;
+
+function screen(title, chars, columns, secret, onOk) {
+    $("title").textContent = title;
+    value = ""; submit = onOk;
+    $("keys").replaceChildren();
+    $("keys").style.gridTemplateColumns = `repeat(${columns}, auto)`;
+    const show = () => $("out").textContent = secret ? "●".repeat(value.length) : value.replace(/(.{4})(?=.)/g, "$1-");
+    const key = (text, action, cls = "") => {
+        const b = document.createElement("button");
+        b.textContent = text; b.className = cls;
+        b.onclick = () => { if (!busy) { action(); show(); } };
+        $("keys").append(b);
+    };
+    const max = secret ? 8 : 32;
+    for (const c of chars) key(c, () => { if (value.length < max) value += c; });
+    key("⌫", () => value = value.slice(0, -1));
+    key("OK", () => submit(value), "ok");
+    show();
+}
+
+async function post(path, data) {
+    busy = true; $("msg").textContent = "Bitte warten...";
+    document.querySelectorAll("button").forEach(b => b.disabled = true);
+    try {
+        const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+        const d = await r.json();
+        $("msg").textContent = d.error || "";
+        return r.ok ? d : null;
+    } catch (e) {
+        $("msg").textContent = "Keine Verbindung."; return null;
+    } finally {
+        busy = false; document.querySelectorAll("button").forEach(b => b.disabled = false);
+    }
+}
+
+function starting() {
+    $("title").textContent = "System startet..."; $("out").textContent = ""; $("keys").replaceChildren();
+    // The PIN server stops; the application then answers at the same address.
+    setInterval(async () => {
+        try {
+            const r = await fetch("/web/"), t = await r.text();
+            if (r.ok && t.includes("usersTable")) location.replace("/web/");
+        } catch (e) { /* not up yet */ }
+    }, 1000);
+}
+
+const digits = "1234567890", letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function newPin(then) {
+    screen("Neuen PIN festlegen (8 Ziffern)", digits, 6, true, first => {
+        if (first.length !== 8) { $("msg").textContent = "Der PIN muss 8 Ziffern haben."; return; }
+        $("msg").textContent = "";
+        screen("PIN wiederholen", digits, 6, true, second => {
+            if (first === second) return then(first);
+            newPin(then); $("msg").textContent = "Die PINs stimmen nicht überein.";
+        });
+    });
+}
+
+const start = {
+    pin: () => screen("PIN eingeben", digits, 6, true, async pin => {
+        if (await post("/unlock", {pin})) starting(); else { value = ""; $("out").textContent = ""; }
+    }),
+    setup: () => newPin(async pin => {
+        const r = await post("/setup", {pin});
+        if (!r) return;
+        $("title").textContent = "Wiederherstellungsschlüssel jetzt aufschreiben";
+        $("out").textContent = r.recovery;
+        $("msg").textContent = "Er wird nur einmal angezeigt. Getrennt vom Gerät aufbewahren.";
+        const b = document.createElement("button");
+        b.textContent = "Aufgeschrieben"; b.className = "ok";
+        b.onclick = async () => { if (await post("/done", {})) starting(); };
+        $("keys").replaceChildren(b);
+    }),
+    recovery: () => screen("Uhrenbatterie leer: Wiederherstellungsschlüssel", letters, 9, false, recovery =>
+        newPin(async pin => { if (await post("/recover", {recovery, pin})) starting(); else start.recovery(); })),
+    damaged: () => { $("title").textContent = "Datenpartition beschädigt"; $("msg").textContent = "Bitte Administrator kontaktieren."; },
+    hardware: () => { $("title").textContent = "Uhrenchip oder SD-Karte nicht gefunden"; $("msg").textContent = "Bitte Administrator kontaktieren."; },
+    open: () => { $("title").textContent = "Bitte Gerät neu starten."; },
+};
+fetch("/state").then(r => r.json()).then(d => start[d.state]()).catch(() => setTimeout(() => location.reload(), 2000));
+</script></body></html>

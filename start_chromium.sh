@@ -1,6 +1,6 @@
 #!/bin/bash
 
-sleep 30
+until curl -sf -o /dev/null http://localhost:8000/web/; do sleep 1; done
 
 echo 'Hiding the mouse cursor...'
 unclutter -idle 0.1 -root &
