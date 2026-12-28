@@ -43,4 +43,10 @@ t = await run("recovery", {"/recover": {}});
 await t.press("ABCD2345"); assert.equal(t.el.out.textContent, "ABCD-2345"); await t.ok();
 await t.press("12345666"); await t.ok(); await t.press("12345666"); await t.ok();
 assert.deepEqual(t.posts, [["/recover", {recovery: "ABCD2345", pin: "12345666"}]]);
+// a wrong recovery key is reported, and the message is gone at the next attempt
+t = await run("recovery", {"/recover": {error: "Falsche Eingabe."}});
+await t.press("AAAA"); await t.ok(); await t.press("12345678"); await t.ok(); await t.press("12345678"); await t.ok();
+assert.equal(t.el.msg.textContent, "Falsche Eingabe."); assert.match(t.el.title.textContent, /Wiederherstellung/);
+await t.press("BBBB"); await t.ok();
+assert.match(t.el.title.textContent, /Neuen PIN/); assert.equal(t.el.msg.textContent, "");
 console.log("ok");

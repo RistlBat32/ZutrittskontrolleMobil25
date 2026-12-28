@@ -58,6 +58,7 @@ function starting() {
 
 const digits = "1234567890", letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 function newPin(then) {
+    $("msg").textContent = "";
     screen("Neuen PIN festlegen (8 Ziffern)", digits, 6, true, first => {
         if (first.length !== 8) { $("msg").textContent = "Der PIN muss 8 Ziffern haben."; return; }
         $("msg").textContent = "";
