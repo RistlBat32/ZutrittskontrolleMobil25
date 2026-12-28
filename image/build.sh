@@ -3,8 +3,13 @@
 set -euo pipefail
 version=$1
 here=$(cd "$(dirname "$0")" && pwd); repo=$(dirname "$here")
-work=${ZUKO_WORK:-/home/ubuntu/zuko-build}; root=$work/mnt; out=$work/out/zuko-update; key=$work/keys/update.key
-[ -f "$key" ] || { install -d -m 0700 "$work/keys"; openssl genpkey -algorithm ed25519 -out "$key"; chmod 600 "$key"; }
+work=${ZUKO_WORK:-/home/${SUDO_USER:-$(id -un)}/zuko-build}; root=$work/mnt; out=$work/out/zuko-update; key=$work/keys/update.key
+mountpoint -q "$root" || { echo "$root is not mounted, run image/prepare.sh first" >&2; exit 1; }
+if [ ! -f "$key" ]; then
+    # Devices only accept updates signed with the key they were installed with
+    [ "${ZUKO_NEW_KEY:-}" = 1 ] || { echo "$key is missing. Restore it from the backup; see image/README.md" >&2; exit 1; }
+    install -d -m 0700 "$work/keys"; openssl genpkey -algorithm ed25519 -out "$key"; chmod 600 "$key"
+fi
 if [ "${2:-}" = repack ]; then  # only templates and Python files of the app changed
     tar -C "$repo" --exclude=__pycache__ --mode=u=rwX,go=rX -c ZutrittskontrolleMobil25 api core frontend | tar -x --no-same-owner -C "$root/opt/zuko/app"
 elif [ "${2:-}" != boot-only ]; then

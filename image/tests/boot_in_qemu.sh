@@ -3,7 +3,7 @@
 # The emulator resets when the hardware watchdog is armed, so its driver is left out here.
 # No clock chip, display or card reader exist there, so the PIN step cannot be completed.
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd); work=${ZUKO_WORK:-/home/ubuntu/zuko-build}
+here=$(cd "$(dirname "$0")" && pwd); work=${ZUKO_WORK:-/home/${SUDO_USER:-$(id -un)}/zuko-build}
 dev=$work/devices/$1; slot=${2:-a}; q=$work/qemu; out=$work/out/zuko-update
 [ "$slot" = a ] && root=580 || root=4678
 mkdir -p "$q"; rm -f "$q/card"; truncate -s 32G "$q/card"

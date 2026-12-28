@@ -3,7 +3,7 @@
 # ZUKO_SSH_OPTS may hold extra ssh options, for example a ProxyCommand.
 # Nothing is erased until the device is rebooted. Needs make-device.sh HOSTNAME first.
 set -euo pipefail
-ip=$1; name=$2; here=$(cd "$(dirname "$0")" && pwd); work=${ZUKO_WORK:-/home/ubuntu/zuko-build}
+ip=$1; name=$2; here=$(cd "$(dirname "$0")" && pwd); work=${ZUKO_WORK:-/home/${SUDO_USER:-$(id -un)}/zuko-build}
 out=$work/out/zuko-update; d=$work/devices/$name; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 r() { ssh ${ZUKO_SSH_OPTS:-} -i ~/.ssh/zuko_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o UserKnownHostsFile="$work/devices/known_hosts_old" -o StrictHostKeyChecking=accept-new "pi@$ip" "$@"; }
 r 'grep -q "3 Model B Plus" /proc/device-tree/model && grep -q bookworm /etc/os-release && [ "$(lsblk -no FSTYPE /dev/mmcblk0p2)" = ext4 ]' || { echo "not an old ZuKo device" >&2; exit 1; }

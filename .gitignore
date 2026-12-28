@@ -23,3 +23,8 @@ Manufacturing
 *.x_t
 *_loc
 
+
+## Generated or local
+staticfiles/
+env/
+preferences.json

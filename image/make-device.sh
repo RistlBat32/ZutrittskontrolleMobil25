@@ -3,7 +3,7 @@
 # Usage: image/make-device.sh HOSTNAME   (existing keys and passwords are reused)
 set -euo pipefail
 name=$1; [[ $name =~ ^[A-Za-z0-9-]{1,63}$ ]] || { echo "invalid host name" >&2; exit 1; }
-work=${ZUKO_WORK:-/home/ubuntu/zuko-build}; d=$work/devices/$name
+work=${ZUKO_WORK:-/home/${SUDO_USER:-$(id -un)}/zuko-build}; d=$work/devices/$name
 umask 077; mkdir -p "$d/zuko" "$d/tmp-boot"
 [ -f "$d/ssh_login_key" ] || ssh-keygen -q -t ed25519 -N '' -C "$name" -f "$d/ssh_login_key"
 [ -f "$d/zuko/ssh_host_ed25519_key" ] || { ssh-keygen -q -t ed25519 -N '' -C "$name" -f "$d/zuko/ssh_host_ed25519_key"; mv "$d/zuko/ssh_host_ed25519_key.pub" "$d/"; }

@@ -2,7 +2,7 @@
 # Create a complete SD card image for one device, to be written with write-card.sh.
 # Usage: image/make-card.sh HOSTNAME FOLDER   (needs make-device.sh HOSTNAME first)
 set -euo pipefail
-here=$(cd "$(dirname "$0")" && pwd); work=${ZUKO_WORK:-/home/ubuntu/zuko-build}
+here=$(cd "$(dirname "$0")" && pwd); work=${ZUKO_WORK:-/home/${SUDO_USER:-$(id -un)}/zuko-build}
 d=$work/devices/$1; to=$2; card=$work/card.img; trap 'rm -f "$card"' EXIT
 rm -f "$card"; truncate -s 14G "$card"; sfdisk -q "$card" < "$here/install/layout.sfdisk"
 put() { dd if="$1" of="$card" bs=1M seek="$2" conv=notrunc,sparse status=none; }

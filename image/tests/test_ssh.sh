@@ -2,7 +2,7 @@
 # sudo image/tests/test_ssh.sh DEVICE - log in to the image's SSH server through its firewall,
 # in a separate network namespace and on a throw-away copy-on-write layer.
 set -euo pipefail
-work=${ZUKO_WORK:-/home/ubuntu/zuko-build}; dev=$work/devices/$1; T=$(mktemp -d); N=zukotest
+work=${ZUKO_WORK:-/home/${SUDO_USER:-$(id -un)}/zuko-build}; dev=$work/devices/$1; T=$(mktemp -d); N=zukotest
 cleanup() { ip netns pids $N 2>/dev/null | xargs -r kill 2>/dev/null; sleep 0.5; ip netns del $N 2>/dev/null; umount -R $T/root 2>/dev/null; umount $T/tmp; rmdir $T/tmp $T/root; rm -f $T/*; rmdir $T; }
 trap cleanup EXIT
 mkdir $T/tmp $T/root; mount -t tmpfs tmpfs $T/tmp; mkdir $T/tmp/{up,wk}
