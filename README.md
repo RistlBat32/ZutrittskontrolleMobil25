@@ -16,9 +16,9 @@ Mobile access control ("ZuKo Mob 25"): a Raspberry Pi with a touchscreen on whic
 |---|---|
 | Raspberry Pi 3B or 3B+ | |
 | Touchscreen | DSI |
-| [Waveshare PN532 NFC HAT](https://www.waveshare.com/wiki/PN532_NFC_HAT) | SPI, chip select GPIO 4, reset GPIO 22, interrupt GPIO 16 |
+| Custom board (`hw/`): NFC reader with PN532 chip | SPI, chip select GPIO 4, reset GPIO 22, interrupt GPIO 16 |
 | [Waveshare UPS HAT (E)](https://www.waveshare.com/wiki/UPS_HAT_(E)) | I2C, address 0x2d |
-| Real-time clock DS1307 with coin cell | I2C; its memory also holds the secret for the PIN |
+| Custom board (`hw/`): real-time clock DS1307 with coin cell | I2C; its memory also holds the secret for the PIN |
 | 16 LEDs SK6812 RGBW | GPIO 12 |
 | Buzzer | GPIO 13 |
 | microSD card, 16 GB or more | |
